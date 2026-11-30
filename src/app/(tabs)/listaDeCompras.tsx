@@ -60,8 +60,12 @@ export default function ListaDeCompras() {
             setCarregando(true);
             setItens(await getListaCompras());
         } catch (erro: any) {
-            console.log("Erro ao carregar lista:", erro.response?.data || erro.message);
-            Alert.alert("Erro", "Não foi possível carregar a lista de compras.");
+            const motivo = erro.response?.data?.error ?? erro.message;
+            console.log("Erro ao carregar lista:", erro.response?.status, motivo);
+            Alert.alert(
+                "Erro",
+                `Não foi possível carregar a lista de compras.\n(${erro.response?.status ?? "sem conexão"}: ${motivo})`
+            );
         } finally {
             setCarregando(false);
         }
@@ -104,7 +108,7 @@ export default function ListaDeCompras() {
         }
 
         const valor = Number(quantidade.replace(",", "."));
-        if (!Number.isFinite(valor) || valor <= 0) {
+        if (!isFinite(valor) || valor <= 0) {
             Alert.alert("Quantidade inválida", "Informe uma quantidade maior que zero.");
             return;
         }
