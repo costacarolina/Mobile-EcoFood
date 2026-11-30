@@ -15,6 +15,7 @@ import {
 import { useFocusEffect } from "expo-router";
 import { useTheme } from "@/../context/themeContext";
 import { CATEGORIAS_PRODUTO, CategoriaProduto, LOCAIS_ARMAZENAMENTO } from "@/lib/categorias";
+import { UNIDADES_CADASTRO } from "@/lib/unidades";
 import {
     atualizarComprado,
     criarItemListaCompra,
@@ -22,22 +23,6 @@ import {
     getListaCompras,
     ItemListaCompra,
 } from "../../api/get-lista-compras";
-
-// Aceita "2 kg", "3 un", "3 unidades", "1,5kg"...
-function interpretarQuantidade(texto: string): { quantidade: number; unidade: string } | null {
-    const correspondencia = texto.trim().toLowerCase().match(/^(\d+(?:[.,]\d+)?)\s*([a-zç]*)$/);
-    if (!correspondencia) return null;
-
-    const quantidade = Number(correspondencia[1].replace(",", "."));
-    if (!Number.isFinite(quantidade) || quantidade <= 0) return null;
-
-    const unidadeTexto = correspondencia[2] || "un";
-    if (unidadeTexto === "kg") return { quantidade, unidade: "kg" };
-    if (["un", "und", "unid", "unidade", "unidades"].includes(unidadeTexto)) {
-        return { quantidade, unidade: "un" };
-    }
-    return null;
-}
 
 export default function ListaDeCompras() {
     const { darkMode } = useTheme();
@@ -66,6 +51,7 @@ export default function ListaDeCompras() {
 
     const [nome, setNome] = useState("");
     const [quantidade, setQuantidade] = useState("");
+    const [unidadeNova, setUnidadeNova] = useState<string>("kg");
     const [categoriaSelecionada, setCategoriaSelecionada] = useState<CategoriaProduto>("Hortifruti");
     const [localSelecionado, setLocalSelecionado] = useState<string>("Despensa");
 
@@ -117,11 +103,12 @@ export default function ListaDeCompras() {
             return;
         }
 
-        const medida = interpretarQuantidade(quantidade);
-        if (!medida) {
-            Alert.alert("Quantidade inválida", "Use um valor com kg ou unidades. Ex.: 2 kg ou 3 unidades.");
+        const valor = Number(quantidade.replace(",", "."));
+        if (!Number.isFinite(valor) || valor <= 0) {
+            Alert.alert("Quantidade inválida", "Informe uma quantidade maior que zero.");
             return;
         }
+        const medida = { quantidade: valor, unidade: unidadeNova };
 
         // Evita duplicar um produto que já está pendente na lista
         const jaExiste = itens.some(
@@ -147,6 +134,7 @@ export default function ListaDeCompras() {
 
             setNome("");
             setQuantidade("");
+            setUnidadeNova("kg");
             setCategoriaSelecionada("Hortifruti");
             setLocalSelecionado("Despensa");
             setModalVisivel(false);
@@ -371,12 +359,38 @@ export default function ListaDeCompras() {
                             <Text style={[estilos.rotuloCampo, { color: cores.verdeTitulo }]}>Quantidade</Text>
                             <TextInput
                                 style={[estilos.campo, { color: cores.texto, borderColor: cores.borda, backgroundColor: cores.item }]}
-                                placeholder="Ex.: 2 kg ou 3 unidades"
+                                placeholder="Ex.: 2,5"
                                 placeholderTextColor={cores.placeholder}
                                 value={quantidade}
                                 onChangeText={setQuantidade}
-                                maxLength={30}
+                                keyboardType="decimal-pad"
+                                maxLength={12}
                             />
+
+                            <Text style={[estilos.rotuloCampo, { color: cores.verdeTitulo }]}>Unidade</Text>
+                            <View style={estilos.opcoesCategoria}>
+                                {UNIDADES_CADASTRO.map((opcao) => (
+                                    <TouchableOpacity
+                                        key={opcao}
+                                        style={[
+                                            estilos.opcaoCategoria,
+                                            { borderColor: cores.borda },
+                                            unidadeNova === opcao && { backgroundColor: cores.verde, borderColor: cores.verde },
+                                        ]}
+                                        onPress={() => setUnidadeNova(opcao)}
+                                    >
+                                        <Text
+                                            style={[
+                                                estilos.textoOpcao,
+                                                { color: cores.verdeTitulo },
+                                                unidadeNova === opcao && estilos.textoOpcaoSelecionada,
+                                            ]}
+                                        >
+                                            {opcao}
+                                        </Text>
+                                    </TouchableOpacity>
+                                ))}
+                            </View>
 
                             <Text style={[estilos.rotuloCampo, { color: cores.verdeTitulo }]}>Categoria</Text>
                             <View style={estilos.opcoesCategoria}>

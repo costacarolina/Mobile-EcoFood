@@ -12,6 +12,7 @@ import {
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
+import { converterParaUnidadeProduto, unidadesDeBaixa } from "@/lib/unidades";
 import {
   atualizarStatusProduto,
   StatusProduto,
@@ -41,6 +42,8 @@ export default function Status() {
   const [quantidadeTexto, setQuantidadeTexto] = useState("");
   const [erroQuantidade, setErroQuantidade] = useState("");
   const [quantidadeUtilizada, setQuantidadeUtilizada] = useState(0);
+  const [unidadeUsada, setUnidadeUsada] = useState(unidade);
+  const opcoesUnidade = unidadesDeBaixa(unidade);
   const [enviando, setEnviando] = useState(false);
 
   // 1) Ao concluir, pergunta a quantidade utilizada (vale para aproveitado e não aproveitado)
@@ -51,6 +54,7 @@ export default function Status() {
     }
     setQuantidadeTexto("");
     setErroQuantidade("");
+    setUnidadeUsada(unidade);
     setEtapa("quantidade");
   }
 
@@ -62,14 +66,22 @@ export default function Status() {
       return;
     }
 
-    if (valor > quantidadeDisponivel) {
+    // Converte para a unidade do produto (ex.: 500 g -> 0,5 kg)
+    const convertido = converterParaUnidadeProduto(valor, unidadeUsada, unidade);
+
+    if (convertido === null) {
+      setErroQuantidade(`Não é possível converter ${unidadeUsada} para ${unidade}.`);
+      return;
+    }
+
+    if (convertido > quantidadeDisponivel) {
       setErroQuantidade(
         `A quantidade não pode ser maior que o estoque (${quantidadeDisponivel} ${unidade}).`
       );
       return;
     }
 
-    setQuantidadeUtilizada(valor);
+    setQuantidadeUtilizada(convertido);
     setEtapa("lista");
   }
 
@@ -241,14 +253,33 @@ export default function Status() {
                   setQuantidadeTexto(texto);
                   setErroQuantidade("");
                 }}
-                placeholder={`Ex.: 1,5 (${unidade})`}
+                placeholder={`Ex.: 1,5 (${unidadeUsada})`}
                 placeholderTextColor="#888888"
                 keyboardType="decimal-pad"
                 style={styles.campo}
                 autoFocus
               />
-              <Text style={styles.unidadeCampo}>{unidade}</Text>
+              <Text style={styles.unidadeCampo}>{unidadeUsada}</Text>
             </View>
+
+            {opcoesUnidade.length > 1 && (
+              <View style={styles.linhaUnidadesStatus}>
+                {opcoesUnidade.map((opcao) => {
+                  const ativa = unidadeUsada === opcao;
+                  return (
+                    <TouchableOpacity
+                      key={opcao}
+                      style={[styles.chipStatus, ativa && styles.chipStatusAtivo]}
+                      onPress={() => setUnidadeUsada(opcao)}
+                    >
+                      <Text style={[styles.textoChipStatus, ativa && styles.textoChipStatusAtivo]}>
+                        {opcao}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            )}
 
             {erroQuantidade !== "" && (
               <Text style={styles.textoErro}>{erroQuantidade}</Text>
@@ -324,6 +355,21 @@ const styles = StyleSheet.create({
     color: "#555555",
     marginTop: 4,
   },
+
+  linhaUnidadesStatus: { flexDirection: "row", gap: 8, marginTop: 14 },
+  chipStatus: {
+    flex: 1,
+    height: 40,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: "#DDDDDD",
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "#FFFFFF",
+  },
+  chipStatusAtivo: { backgroundColor: "#1B5E3B", borderColor: "#1B5E3B" },
+  textoChipStatus: { fontSize: 14, fontWeight: "700", color: "#333333" },
+  textoChipStatusAtivo: { color: "#FFFFFF" },
 
   fundoModal: {
     flex: 1,

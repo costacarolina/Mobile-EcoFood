@@ -1,4 +1,3 @@
-
 import { Ionicons } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
@@ -17,6 +16,7 @@ import {
 import { useTheme } from "@/../context/themeContext";
 import { getUsuario } from "@/lib/session";
 import { criarProduto } from "../../api/post-produto";
+import { UNIDADES_CADASTRO, normalizarParaCadastro } from "@/lib/unidades";
 
 export default function AdicionarProduto() {
   const { darkMode } = useTheme();
@@ -157,8 +157,7 @@ export default function AdicionarProduto() {
         categoria,
         localArmazenamento: local,
         codigoBarras: codigoBarras || undefined,
-        quantidade: qtdeFormatada,
-        unidade,
+        ...normalizarParaCadastro(qtdeFormatada, unidade),
         restauranteId: restaurante.id,
         dataValidade: dataValidadeISO
       };
@@ -566,34 +565,34 @@ export default function AdicionarProduto() {
                   ]}
                 />
               </View>
+            </View>
 
-              <TouchableOpacity
-                style={[
-                  styles.unidade,
-                  {
-                    borderColor: colors.border,
-                    backgroundColor: colors.input,
-                  },
-                ]}
-                onPress={() => setUnidade(unidade === "kg" ? "un" : "kg")}
-              >
-                <Text
-                  style={[
-                    styles.textoUnidade,
-                    {
-                      color: colors.text,
-                    },
-                  ]}
-                >
-                  {unidade}
-                </Text>
-
-                <Ionicons
-                  name="chevron-down"
-                  size={18}
-                  color={colors.secondary}
-                />
-              </TouchableOpacity>
+            <View style={styles.linhaUnidades}>
+              {UNIDADES_CADASTRO.map((opcao) => {
+                const ativa = unidade === opcao;
+                return (
+                  <TouchableOpacity
+                    key={opcao}
+                    onPress={() => setUnidade(opcao)}
+                    style={[
+                      styles.chipUnidade,
+                      {
+                        borderColor: colors.border,
+                        backgroundColor: ativa ? colors.green : colors.input,
+                      },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.textoChipUnidade,
+                        { color: ativa ? "#FFFFFF" : colors.text },
+                      ]}
+                    >
+                      {opcao}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
             </View>
 
             {/* VALIDADE */}
@@ -959,6 +958,26 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 14,
     marginLeft: 9,
+  },
+
+  linhaUnidades: {
+    flexDirection: "row",
+    gap: 8,
+    marginBottom: 14,
+  },
+
+  chipUnidade: {
+    flex: 1,
+    height: 40,
+    borderRadius: 10,
+    borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+
+  textoChipUnidade: {
+    fontSize: 14,
+    fontWeight: "700",
   },
 
   quantidadeLinha: {

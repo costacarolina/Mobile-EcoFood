@@ -123,7 +123,7 @@ export default function Index() {
           </View>
 
           <TouchableOpacity
-            onPress={() => router.push("/")}
+            onPress={() => router.push("/esqueciSenha")}
 
           >
             <Text style={styles.esqueciSenha}>
@@ -146,7 +146,7 @@ export default function Index() {
 
       <View style={styles.bottomSection}>
 
-
+        
         <TouchableOpacity style={styles.cardCadastro}>
 
           <Text style={styles.textoCadastro}>

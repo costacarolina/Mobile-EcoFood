@@ -107,9 +107,9 @@ export default function Home() {
     console.log("home", home);
 
 
-    const total: any = Object.values(home?.estoque || {}).reduce((acc: any, valor) => acc + valor, 0);
+    const total : any = Object.values(home?.estoque || {}).reduce((acc : any, valor) => acc + valor, 0);
 
-    const porcentagens: any = {};
+    const porcentagens : any = {};
 
     for (const [item, quantidade] of Object.entries(home?.estoque || {})) {
         porcentagens[item] = total > 0 ? (Number(quantidade) / total) * 100 : 0;
@@ -212,7 +212,7 @@ export default function Home() {
                             valor: kg(home?.indicadores.alimentosSalvos ?? 0),
                             texto: "Alimentos aproveitados",
                             cor: "#287552",
-                        },
+                        },     
                     ]}
                     horizontal
                     showsHorizontalScrollIndicator={false}
@@ -284,7 +284,7 @@ export default function Home() {
                         </TouchableOpacity>
                     </View>
                 )}
-                <View
+<View
                     style={[
                         styles.impacto,
                         { backgroundColor: colors.card },
