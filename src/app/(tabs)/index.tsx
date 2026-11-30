@@ -1,23 +1,83 @@
+import { useTheme } from "@/../context/themeContext";
 import InfoCard from "@/components/InfoCard";
 import CategoriaItem from "@/components/categoriaItem";
-import ImpactoItem from "@/components/impactoItem";
-
+import { getUsuario } from "@/lib/session";
 import { Ionicons } from "@expo/vector-icons";
-import { useTheme } from "@/../context/themeContext";
 
+import { getQuantidadeNotificacoes } from "@/api/get-notificacoes";
+import { getTelaInicio } from "@/api/get-tela-inicio";
+import { router, useFocusEffect } from "expo-router";
+import { useCallback, useState } from "react";
 import {
-    ScrollView,
-    View,
-    Text,
     FlatList,
-    TouchableOpacity,
-    StyleSheet,
     Image,
+    ScrollView,
+    StyleSheet,
+    Text,
+    TouchableOpacity,
+    View,
 } from "react-native";
-import { router } from "expo-router";
+
+function ImpactoItem({
+    icon,
+    valor,
+    texto,
+    cor,
+}: {
+    icon: keyof typeof Ionicons.glyphMap;
+    valor: string;
+    texto: string;
+    cor: string;
+}) {
+    return (
+        <View style={{ flex: 1, alignItems: "center" }}>
+            <Ionicons name={icon} size={22} color={cor} />
+            <Text style={{ color: cor, fontWeight: "700", fontSize: 16, marginTop: 4 }}>
+                {valor}
+            </Text>
+            <Text style={{ color: cor, fontSize: 12 }}>{texto}</Text>
+        </View>
+    );
+}
 
 export default function Home() {
     const { darkMode } = useTheme();
+
+    const usuario = getUsuario();
+
+    const [home, setHome] = useState<any>(null);
+    const [notificacoes, setNotificacoes] = useState(0);
+    const [hora, setHora] = useState("");
+
+    useFocusEffect(
+        useCallback(() => {
+            const id = getUsuario()?.id;
+            if (!id) return;
+
+            getTelaInicio(id)
+                .then((dados) => {
+                    setHome(dados);
+                    setHora(
+                        new Date().toLocaleTimeString("pt-BR", {
+                            hour: "2-digit",
+                            minute: "2-digit",
+                        })
+                    );
+                })
+                .catch((erro) =>
+                    console.log("Erro na home:", erro.response?.data || erro.message)
+                );
+
+            getQuantidadeNotificacoes(id)
+                .then(setNotificacoes)
+                .catch((erro) =>
+                    console.log("Erro nas notificações:", erro.response?.data || erro.message)
+                );
+        }, [])
+    );
+
+
+    const kg = (n: number) => `${String(n ?? 0).replace(".", ",")} kg`;
 
     const colors = darkMode
         ? {
@@ -43,6 +103,18 @@ export default function Home() {
             gold: "#DFC687",
         };
 
+
+    console.log("home", home);
+
+
+    const total : any = Object.values(home?.estoque || {}).reduce((acc : any, valor) => acc + valor, 0);
+
+    const porcentagens : any = {};
+
+    for (const [item, quantidade] of Object.entries(home?.estoque || {})) {
+        porcentagens[item] = total > 0 ? (Number(quantidade) / total) * 100 : 0;
+    }
+
     return (
         <View
             style={[
@@ -50,45 +122,43 @@ export default function Home() {
                 { backgroundColor: colors.background },
             ]}
         >
-
             <ScrollView
                 showsVerticalScrollIndicator={false}
                 contentContainerStyle={styles.scroll}
             >
-
-                {/* HEADER */}
-
                 <View style={styles.header}>
-
                     <Image
                         source={require("../../../assets/images/logoecofood/logoecofood.png")}
                         style={styles.logo}
                     />
 
                     <View style={styles.icons}>
+                        <TouchableOpacity onPress={() => router.push("/(tabs)/notificacoes")}>
+                            <Ionicons name="notifications-outline" size={28} color={colors.text} />
 
-                        <Ionicons
-                            name="notifications-outline"
-                            size={28}
-                            color={colors.text}
-                        />
-
-                        <TouchableOpacity
-                            onPress={() => router.push("/adicionarProduto")}
-                        >
-                            <Ionicons
-                                name="scan-outline"
-                                size={28}
-                                color={colors.text}
-                            />
+                            {notificacoes > 0 && (
+                                <View
+                                    style={{
+                                        position: "absolute",
+                                        top: -4,
+                                        right: -6,
+                                        backgroundColor: colors.red,
+                                        borderRadius: 9,
+                                        minWidth: 18,
+                                        height: 18,
+                                        paddingHorizontal: 4,
+                                        justifyContent: "center",
+                                        alignItems: "center",
+                                    }}
+                                >
+                                    <Text style={{ color: "#FFFFFF", fontSize: 11, fontWeight: "700" }}>
+                                        {notificacoes}
+                                    </Text>
+                                </View>
+                            )}
                         </TouchableOpacity>
-
                     </View>
-
                 </View>
-
-
-                {/* TÍTULO */}
 
                 <Text
                     style={[
@@ -96,7 +166,7 @@ export default function Home() {
                         { color: colors.text },
                     ]}
                 >
-                    Bem-vindo, Chef Rafael
+                    Bem-vindo, {usuario?.name}
                 </Text>
 
                 <Text
@@ -114,44 +184,35 @@ export default function Home() {
                         { color: colors.secondary },
                     ]}
                 >
-                    Atualizado hoje, 08:30
+                    {`Atualizado hoje, ${hora || "--:--"}`}
                 </Text>
-
-
-                {/* CARDS DE INFORMAÇÃO */}
 
                 <FlatList
                     data={[
                         {
                             icon: "cube-outline",
-                            valor: "124",
+                            valor: home?.indicadores.totalProdutos ?? "0",
                             texto: "Produtos cadastrados",
                             cor: "#075B2A",
                         },
                         {
                             icon: "alert-circle-outline",
-                            valor: "18",
+                            valor: home?.indicadores.produtosVencendo ?? "0",
                             texto: "Próximos do vencimento",
                             cor: "#D9534F",
                         },
                         {
                             icon: "cart-outline",
-                            valor: "5",
+                            valor: home?.indicadores.produtosEsgotados ?? "0",
                             texto: "Produtos em falta",
                             cor: "#C9A34B",
                         },
                         {
                             icon: "leaf-outline",
-                            valor: "12,4 kg",
-                            texto: "Desperdício evitado este mês",
+                            valor: kg(home?.indicadores.alimentosSalvos ?? 0),
+                            texto: "Alimentos aproveitados",
                             cor: "#287552",
-                        },
-                        {
-                            icon: "cash-outline",
-                            valor: "R$ 680",
-                            texto: "Economia gerada este mês",
-                            cor: "#075B2A",
-                        },
+                        },     
                     ]}
                     horizontal
                     showsHorizontalScrollIndicator={false}
@@ -167,75 +228,68 @@ export default function Home() {
                     )}
                 />
 
+                {home?.alerta && (
 
-                {/* ALERTA */}
-
-                <View
-                    style={[
-                        styles.alerta,
-                        {
-                            borderColor: colors.red,
-                            backgroundColor: darkMode ? "#242424" : "#FFFFFF",
-                        },
-                    ]}
-                >
-
-                    <Ionicons
-                        name="warning"
-                        size={28}
-                        color={colors.red}
-                    />
-
-                    <View style={styles.alertInfo}>
-
-                        <Text
-                            style={[
-                                styles.alertTitulo,
-                                { color: "#E15B5B" },
-                            ]}
-                        >
-                            Atenção
-                        </Text>
-
-                        <Text
-                            style={[
-                                styles.alertTexto,
-                                { color: colors.text },
-                            ]}
-                        >
-                            18 produtos próximos do vencimento.
-                        </Text>
-
-                    </View>
-
-                    <TouchableOpacity
+                    <View
                         style={[
-                            styles.alertButton,
-                            { backgroundColor: colors.red },
+                            styles.alerta,
+                            {
+                                borderColor: colors.red,
+                                backgroundColor: darkMode ? "#242424" : "#FFFFFF",
+                            },
                         ]}
                     >
-
-                        <Text style={styles.alertButtonText}>
-                            Ver estoque
-                        </Text>
-
                         <Ionicons
-                            name="chevron-forward"
-                            size={15}
-                            color="#FFFFFF"
+                            name="warning"
+                            size={28}
+                            color={colors.red}
                         />
 
-                    </TouchableOpacity>
+                        <View style={styles.alertInfo}>
+                            <Text
+                                style={[
+                                    styles.alertTitulo,
+                                    { color: "#E15B5B" },
+                                ]}
+                            >
+                                Atenção
+                            </Text>
 
-                </View>
+                            <Text
+                                style={[
+                                    styles.alertTexto,
+                                    { color: colors.text },
+                                ]}
+                            >
+                                {home?.alerta?.mensagem}
+                            </Text>
+                        </View>
 
-                <View
+                        <TouchableOpacity
+                            onPress={() => router.push("/(tabs)/estoque")}
+                            style={[
+                                styles.alertButton,
+                                { backgroundColor: colors.red },
+                            ]}
+                        >
+                            <Text style={styles.alertButtonText}>
+                                Ver estoque
+                            </Text>
+
+                            <Ionicons
+                                name="chevron-forward"
+                                size={15}
+                                color="#FFFFFF"
+                            />
+                        </TouchableOpacity>
+                    </View>
+                )}
+<View
                     style={[
                         styles.impacto,
                         { backgroundColor: colors.card },
                     ]}
                 >
-
                     <Text
                         style={[
                             styles.impactoTitulo,
@@ -246,28 +300,23 @@ export default function Home() {
                     </Text>
 
                     <View style={styles.row}>
-
                         <ImpactoItem
                             icon="leaf-outline"
-                            valor="12,4 kg"
+                            valor={kg(home?.impacto?.alimentosSalvos ?? 0)}
                             texto="Aproveitados"
-                        />
-
-                        <ImpactoItem
-                            icon="cash-outline"
-                            valor="R$ 680"
-                            texto="Economia"
+                            cor={colors.text}
                         />
 
                         <ImpactoItem
                             icon="trending-up-outline"
-                            valor="14%"
-                            texto="Redução"
+                            valor={`${String(home?.impacto?.reducaoResiduos ?? 0).replace(".", ",")}%`}
+                            texto="Aproveitamento"
+                            cor={colors.text}
                         />
-
                     </View>
 
                     <TouchableOpacity
+                        onPress={() => router.push("/meusImpactos")}
                         style={[
                             styles.relatorio,
                             {
@@ -277,7 +326,6 @@ export default function Home() {
                             },
                         ]}
                     >
-
                         <Text
                             style={[
                                 styles.relatorioTexto,
@@ -292,13 +340,8 @@ export default function Home() {
                             size={15}
                             color={colors.text}
                         />
-
                     </TouchableOpacity>
-
                 </View>
-
-
-                {/* ESTOQUE */}
 
                 <View
                     style={[
@@ -306,7 +349,6 @@ export default function Home() {
                         { backgroundColor: colors.card },
                     ]}
                 >
-
                     <Text
                         style={[
                             styles.cardTitulo,
@@ -318,23 +360,24 @@ export default function Home() {
 
                     <CategoriaItem
                         nome="Geladeira"
-                        porcentagem="45%"
+                        porcentagem={porcentagens.geladeira ? `${Math.round(porcentagens.geladeira)}%` : "0%"}
                         icon="snow-outline"
                     />
 
                     <CategoriaItem
                         nome="Freezer"
-                        porcentagem="30%"
+                        porcentagem={porcentagens.freezer ? `${Math.round(porcentagens.freezer)}%` : "0%"}
                         icon="cube-outline"
                     />
 
                     <CategoriaItem
                         nome="Despensa"
-                        porcentagem="25%"
+                        porcentagem={porcentagens.despensa ? `${Math.round(porcentagens.despensa)}%` : "0%"}
                         icon="file-tray-outline"
                     />
 
                     <TouchableOpacity
+                        onPress={() => router.push("/(tabs)/estoque")}
                         style={[
                             styles.verde,
                             {
@@ -344,7 +387,6 @@ export default function Home() {
                             },
                         ]}
                     >
-
                         <Text
                             style={[
                                 styles.verTexto,
@@ -363,13 +405,8 @@ export default function Home() {
                             size={16}
                             color={darkMode ? "#FFFFFF" : "#171717"}
                         />
-
                     </TouchableOpacity>
-
                 </View>
-
-
-                {/* LISTA DE COMPRAS */}
 
                 <View
                     style={[
@@ -377,7 +414,6 @@ export default function Home() {
                         { backgroundColor: colors.card },
                     ]}
                 >
-
                     <Text
                         style={[
                             styles.cardTitulo,
@@ -389,7 +425,7 @@ export default function Home() {
 
                     <ListaItem
                         icon="leaf-outline"
-                        texto="5 itens para repor"
+                        texto={`${home?.listaCompras?.itensParaComprar ?? 0} itens para repor`}
                         color={colors.green}
                         textColor={colors.text}
                     />
@@ -409,6 +445,7 @@ export default function Home() {
                     />
 
                     <TouchableOpacity
+                        onPress={() => router.push("/(tabs)/listaDeCompras")}
                         style={[
                             styles.amarelo,
                             {
@@ -418,7 +455,6 @@ export default function Home() {
                             },
                         ]}
                     >
-
                         <Text
                             style={[
                                 styles.verTexto,
@@ -433,33 +469,12 @@ export default function Home() {
                             size={16}
                             color={colors.text}
                         />
-
                     </TouchableOpacity>
-
-                    <TouchableOpacity
-                        onPress={() => router.push("/(tabs)/detalhesProduto")}
-                        style={{
-                            backgroundColor: "#2F6B4F",
-                            padding: 15,
-                            borderRadius: 10,
-                            margin: 20,
-                        }}
-                    >
-                        <Text style={{ color: "#FFFFFF", textAlign: "center" }}>
-                            Visualizar detalhes do produto
-                        </Text>
-                    </TouchableOpacity>
-
                 </View>
-
             </ScrollView>
-
         </View>
     );
 }
-
-
-/* ITEM DA LISTA DE COMPRAS */
 
 function ListaItem({
     icon,
@@ -469,9 +484,7 @@ function ListaItem({
 }: any) {
     return (
         <View style={styles.itemLista}>
-
             <View style={styles.itemEsquerdo}>
-
                 <Ionicons
                     name={icon}
                     size={15}
@@ -486,7 +499,6 @@ function ListaItem({
                 >
                     {texto}
                 </Text>
-
             </View>
 
             <Ionicons
@@ -494,14 +506,11 @@ function ListaItem({
                 size={16}
                 color={textColor}
             />
-
         </View>
     );
 }
 
-
 const styles = StyleSheet.create({
-
     container: {
         flex: 1,
     },
@@ -563,9 +572,6 @@ const styles = StyleSheet.create({
         gap: 8,
     },
 
-
-    /* CARD DE ALERTA */
-
     alerta: {
         borderWidth: 1,
         borderRadius: 12,
@@ -575,8 +581,6 @@ const styles = StyleSheet.create({
         gap: 12,
         marginTop: 18,
         minHeight: 86,
-
-        // SOMBRA
         shadowColor: "#000",
         shadowOffset: {
             width: 0,
@@ -622,15 +626,10 @@ const styles = StyleSheet.create({
         textAlign: "center",
     },
 
-
-    /* CARDS MAIORES */
-
     card: {
         borderRadius: 10,
         padding: 12,
         marginTop: 15,
-
-        // SOMBRA
         shadowColor: "#000",
         shadowOffset: {
             width: 0,
@@ -695,15 +694,10 @@ const styles = StyleSheet.create({
         includeFontPadding: true,
     },
 
-
-    /* IMPACTO */
-
     impacto: {
         borderRadius: 10,
         padding: 12,
         marginTop: 15,
-
-        // SOMBRA
         shadowColor: "#000",
         shadowOffset: {
             width: 0,
@@ -737,7 +731,6 @@ const styles = StyleSheet.create({
 
     relatorioTexto: {
         fontSize: 13,
-        fontWeight: "600"
+        fontWeight: "600",
     },
-
 });

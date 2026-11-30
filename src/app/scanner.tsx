@@ -3,15 +3,19 @@ import { CameraView, useCameraPermissions } from "expo-camera";
 import { router } from "expo-router";
 import { useState } from "react";
 import {
+  Alert,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from "react-native";
 import { useTheme } from "@/../context/themeContext";
+import { identificarProdutoPorCodigo } from "../api/get-open-food-facts";
 
 export default function Scanner() {
   const { darkMode } = useTheme();
+
+  const [buscando, setBuscando] = useState(false);
 
   const [permission, requestPermission] = useCameraPermissions();
   const [scaneado, setScaneado] = useState(false);
@@ -99,17 +103,66 @@ export default function Scanner() {
     );
   }
 
-  function handleBarcodeScanned({
-    data,
-  }: {
-    data: string;
-  }) {
+  async function handleBarcodeScanned({ data }: { data: string }) {
     if (scaneado) return;
 
     setScaneado(true);
     setCodigo(data);
+    setBuscando(true);
 
-    console.log("Código de barras:", data);
+    try {
+      const produto = await identificarProdutoPorCodigo(data);
+      setBuscando(false);
+
+      if (produto) {
+        // Cadastro pré-preenchido com o que foi identificado.
+        // Validade e local de armazenamento não vêm do código de barras,
+        // então o usuário confirma esses dois campos antes de salvar.
+        router.dismissTo({
+          pathname: "/(tabs)/adicionarProduto",
+          params: {
+            origem: "scanner",
+            codigoBarras: produto.codigoBarras,
+            nome: produto.nome,
+            categoria: produto.categoria,
+          },
+        });
+        return;
+      }
+
+      perguntarProximoPasso(
+        data,
+        "Não encontramos este produto na base de dados. Você pode cadastrá-lo manualmente."
+      );
+    } catch (erro) {
+      console.log("Erro ao identificar produto:", erro);
+      setBuscando(false);
+      perguntarProximoPasso(
+        data,
+        "Não foi possível consultar o produto agora. Verifique sua conexão."
+      );
+    }
+  }
+
+  function perguntarProximoPasso(codigoLido: string, mensagem: string) {
+    Alert.alert("Produto não identificado", mensagem, [
+      {
+        text: "Ler novamente",
+        style: "cancel",
+        onPress: () => {
+          setScaneado(false);
+          setCodigo("");
+        },
+      },
+      {
+        text: "Cadastrar manualmente",
+        onPress: () =>
+          router.dismissTo({
+            pathname: "/(tabs)/adicionarProduto",
+            params: { origem: "scanner", codigoBarras: codigoLido },
+          }),
+      },
+    ]);
   }
 
   function voltar() {
@@ -118,7 +171,7 @@ export default function Scanner() {
 
   return (
     <View style={styles.container}>
-      {/* CÂMERA */}
+      
       <CameraView
         style={styles.camera}
         facing="back"
@@ -138,10 +191,10 @@ export default function Scanner() {
         }
       />
 
-      {/* INTERFACE POR CIMA DA CÂMERA */}
+      
       <View style={styles.overlay}>
 
-        {/* VOLTAR */}
+       
         <TouchableOpacity
           style={styles.botaoVoltar}
           onPress={voltar}
@@ -153,7 +206,7 @@ export default function Scanner() {
           />
         </TouchableOpacity>
 
-        {/* ÁREA DE SCANNER */}
+        
         <View style={styles.areaScanner}>
           <View
             style={[
@@ -196,13 +249,19 @@ export default function Scanner() {
           />
         </View>
 
-        {/* INSTRUÇÃO */}
+        
         <Text style={styles.instrucao}>
           Posicione o código de barras{"\n"}
           no centro da câmera.
         </Text>
 
-        {/* RESULTADO */}
+       
+        {buscando && (
+          <Text style={[styles.instrucao, { color: "#FFFFFF" }]}>
+            Identificando produto...
+          </Text>
+        )}
+
         {codigo !== "" && (
           <View
             style={[
@@ -220,7 +279,7 @@ export default function Scanner() {
                 },
               ]}
             >
-              Código encontrado
+              Código lido
             </Text>
 
             <Text
@@ -236,10 +295,10 @@ export default function Scanner() {
           </View>
         )}
 
-        {/* OPÇÕES */}
+        
         <View style={styles.opcoes}>
 
-          {/* LANTERNA */}
+          
           <TouchableOpacity
             style={styles.opcao}
             onPress={() => setLanterna(!lanterna)}
@@ -269,7 +328,7 @@ export default function Scanner() {
             </Text>
           </TouchableOpacity>
 
-          {/* GALERIA */}
+          
           <TouchableOpacity
             style={styles.opcao}
             onPress={() => {

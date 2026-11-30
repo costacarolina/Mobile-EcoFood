@@ -1,6 +1,8 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useTheme } from "@/../context/themeContext";
-
+import { getFoto, getUsuario, salvarFoto, sair } from "@/lib/session";
+import * as ImagePicker from "expo-image-picker";
+import { router } from "expo-router";
 import {
     ScrollView,
     View,
@@ -11,21 +13,44 @@ import {
     Image,
     TextInput,
 } from "react-native";
-
-import { useState } from "react";
+import { api } from "@/lib/axios";
+import { useState, useEffect } from "react";
 
 export default function Perfil() {
     const { darkMode, toggleDarkMode } = useTheme();
 
     const [editando, setEditando] = useState(false);
 
+    const usuario = getUsuario();
+    const [foto, setFoto] = useState<string | null>(null);
+
+    // ao abrir o perfil, carrega a foto salva desse usuário (se tiver)
+    useEffect(() => {
+        if (usuario) getFoto(usuario.id).then(setFoto);
+    }, []);
+
+    const escolherFoto = async () => {
+        const resultado = await ImagePicker.launchImageLibraryAsync({
+            mediaTypes: ["images"],
+            allowsEditing: true,
+            aspect: [1, 1],
+            quality: 0.2,
+            base64: true,
+        });
+
+        if (resultado.canceled || !usuario) return;
+
+        const novaFoto = `data:image/jpeg;base64,${resultado.assets[0].base64}`;
+        setFoto(novaFoto);
+        await salvarFoto(usuario.id, novaFoto);
+    };
+
     const [dados, setDados] = useState({
-        nome: "Sabor & Mesa",
-        cozinha: "Contemporânea",
-        endereco: "Rua das Auras, 067\nCentro, São Paulo - SP",
-        telefone: "(11) 99999-9999",
-        email: "contato@saboremesa.com.br",
-        cnpj: "12.345.678/0001-90",
+        nome: usuario?.name ?? "",
+        endereco: usuario?.endereco ?? "",
+        telefone: usuario?.telefone ?? "",
+        email: usuario?.email ?? "",
+        cnpj: usuario?.cnpj ?? "",
     });
 
     const [dadosEditados, setDadosEditados] = useState(dados);
@@ -73,12 +98,24 @@ export default function Perfil() {
                         },
                     ]}
                 >
-                    {/* LOGO DO RESTAURANTE */}
-
-                    <Image
-                        source={require("../../../assets/images/logorestaurante/logorestaurante.png")}
-                        style={styles.logoRestaurante}
-                    />
+                    <TouchableOpacity onPress={escolherFoto}>
+                        {foto ? (
+                            <Image source={{ uri: foto }} style={styles.logoRestaurante} />
+                        ) : (
+                            <View
+                                style={[
+                                    styles.logoRestaurante,
+                                    {
+                                        backgroundColor: colors.border,
+                                        justifyContent: "center",
+                                        alignItems: "center",
+                                    },
+                                ]}
+                            >
+                                <Ionicons name="camera-outline" size={32} color={colors.secondary} />
+                            </View>
+                        )}
+                    </TouchableOpacity>
 
                     <View style={styles.infoRestaurante}>
                         <Text
@@ -113,9 +150,7 @@ export default function Perfil() {
                                 { color: colors.secondary },
                             ]}
                         >
-                            Cozinha {dados.cozinha.toLowerCase()}
-                            {"\n"}
-                            com propósito
+                            Cozinha com propósito
                         </Text>
 
                         <View style={styles.statusLinha}>
@@ -189,18 +224,6 @@ export default function Perfil() {
                                     setDadosEditados({
                                         ...dadosEditados,
                                         nome: valor,
-                                    })
-                                }
-                                colors={colors}
-                            />
-
-                            <CampoEdicao
-                                titulo="Tipo de cozinha"
-                                valor={dadosEditados.cozinha}
-                                onChangeText={(valor: string) =>
-                                    setDadosEditados({
-                                        ...dadosEditados,
-                                        cozinha: valor,
                                     })
                                 }
                                 colors={colors}
@@ -294,12 +317,6 @@ export default function Perfil() {
                                 colors={colors}
                             />
 
-                            <InfoLinha
-                                icon="restaurant-outline"
-                                titulo="Tipo de cozinha"
-                                valor={dados.cozinha}
-                                colors={colors}
-                            />
 
                             <InfoLinha
                                 icon="location-outline"
@@ -366,9 +383,13 @@ export default function Perfil() {
                     </View>
                 </View>
 
-                {/* SAIR */}
-
-                <TouchableOpacity style={styles.botaoSair}>
+                <TouchableOpacity
+                    style={styles.botaoSair}
+                    onPress={() => {
+                        sair();
+                        router.replace("/login");
+                    }}
+                >
                     <Text style={styles.textoSair}>
                         Sair da conta
                     </Text>
@@ -683,7 +704,7 @@ const styles = StyleSheet.create({
         fontSize: 15,
         fontWeight: "bold",
     },
-    
+
     switchContainer: {
         height: 72,
         justifyContent: "center",
